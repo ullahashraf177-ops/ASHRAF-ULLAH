@@ -1,0 +1,6 @@
+{
+  "name": "Chitral Bazar",
+  "description": "Authentic Chitrali marketplace owned by ASHRAF ULLAH — register Chitral shops and products, accept secure Pakistan and overseas payments, and track domestic and international shipments in real time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
