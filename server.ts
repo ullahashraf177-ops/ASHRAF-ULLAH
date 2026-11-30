@@ -1,5 +1,6 @@
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -507,6 +508,7 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
 
 async function startServer() {
   const port = Number(process.env.PORT) || 3000;
+  const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
@@ -516,14 +518,99 @@ async function startServer() {
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
+    const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        ws: { server: httpServer },
+        ...(disableHmr ? { hmr: false } : {}),
+      },
       appType: 'spa',
     });
+
+    const patchViteClientCode = (code: string): string => {
+      const startMarker = 'const transport = normalizeModuleRunnerTransport(';
+      const endMarker = 'let willUnload = false;';
+      const startIdx = code.indexOf(startMarker);
+      const endIdx = code.indexOf(endMarker, startIdx);
+      if (startIdx === -1 || endIdx === -1) {
+        return code;
+      }
+
+      if (disableHmr) {
+        return (
+          code.slice(0, startIdx) +
+          'const transport = normalizeModuleRunnerTransport({\n' +
+          '  connect() {},\n' +
+          '  disconnect() {},\n' +
+          '  send() {},\n' +
+          '});\n' +
+          code.slice(endIdx)
+        );
+      }
+
+      const originalExpr = code
+        .slice(startIdx + startMarker.length, endIdx)
+        .trim()
+        .replace(/\);\s*$/, '')
+        .replace(/console\.error\(/g, 'console.debug(');
+
+      const guardedTransport =
+        'const transport = (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"))\n' +
+        '  ? (() => {\n' +
+        `      const raw = ${originalExpr};\n` +
+        '      let wsReady = false;\n' +
+        '      return normalizeModuleRunnerTransport({\n' +
+        '        async connect(handlers) {\n' +
+        '          try {\n' +
+        '            await raw.connect(handlers);\n' +
+        '            wsReady = true;\n' +
+        '          } catch {\n' +
+        '            wsReady = false;\n' +
+        '          }\n' +
+        '        },\n' +
+        '        async disconnect() {\n' +
+        '          if (wsReady && raw.disconnect) {\n' +
+        '            await raw.disconnect();\n' +
+        '          }\n' +
+        '          wsReady = false;\n' +
+        '        },\n' +
+        '        send(data) {\n' +
+        '          if (wsReady && raw.send) {\n' +
+        '            raw.send(data);\n' +
+        '          }\n' +
+        '        },\n' +
+        '      });\n' +
+        '    })()\n' +
+        '  : normalizeModuleRunnerTransport({\n' +
+        '      connect() {},\n' +
+        '      disconnect() {},\n' +
+        '      send() {},\n' +
+        '    });\n';
+
+      return code.slice(0, startIdx) + guardedTransport + code.slice(endIdx);
+    };
+
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const transformed = await vite.transformRequest('/@vite/client');
+        if (!transformed) return next();
+        const patched = patchViteClientCode(transformed.code);
+        res
+          .status(200)
+          .set('Content-Type', 'application/javascript; charset=utf-8')
+          .set('Cache-Control', 'no-cache')
+          .send(patched);
+      } catch {
+        next();
+      }
+    });
+
     app.use(vite.middlewares);
   }
 
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`Chitral Bazar server listening on http://0.0.0.0:${port}`);
   });
 }

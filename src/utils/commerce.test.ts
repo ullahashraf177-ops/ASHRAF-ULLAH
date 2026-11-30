@@ -4,6 +4,7 @@ import {
   buildShipmentMilestones,
   calculateShippingEstimate,
   formatMoney,
+  getCatalogCategories,
   getShopLocationInfo,
   isPaymentMethodAllowed,
   searchShopsByLocation,
@@ -11,7 +12,7 @@ import {
   validateProductInput,
   validateShopInput,
 } from './commerce';
-import { SEED_SHOPS } from '../data/seedCatalog';
+import { SEED_PRODUCTS, SEED_SHOPS } from '../data/seedCatalog';
 
 test('formatMoney converts PKR to USD, GBP, and AED cleanly', () => {
   assert.equal(formatMoney(10000, 'PKR'), 'PKR 10,000');
@@ -80,12 +81,12 @@ test('buildShipmentMilestones marks completed stages accurately', () => {
   assert.equal(milestones[4].timestamp, null);
 });
 
-test('validation helpers reject empty/invalid inputs and accept valid ones', () => {
+test('validation helpers support free-text specialties/categories and enforce 2-60 char bounds', () => {
   const badShop = validateShopInput({
     name: 'A',
     bazaarLocation: '',
     tehsil: '',
-    category: '',
+    category: 'X',
     ownerName: '',
     leadTimeDays: 0,
     description: 'short',
@@ -95,19 +96,34 @@ test('validation helpers reject empty/invalid inputs and accept valid ones', () 
   });
   assert.ok(badShop.name);
   assert.ok(badShop.bazaarLocation);
+  assert.ok(badShop.category);
   assert.ok(badShop.leadTimeDays);
   assert.ok(badShop.registrationFeePkr);
   assert.ok(badShop.registrationPaymentMethod);
   assert.ok(badShop.registrationAccountRef);
 
+  const tooLongShop = validateShopInput({
+    name: 'Drosh Craft House',
+    bazaarLocation: 'Main Drosh Bazar',
+    tehsil: 'Lower Chitral',
+    category: 'A'.repeat(61),
+    ownerName: 'Abdul Wali',
+    leadTimeDays: 2,
+    description: 'Authentic handwoven woollen goods from Drosh valley.',
+    registrationFeePkr: 1000,
+    registrationPaymentMethod: 'easypaisa',
+    registrationAccountRef: '03436488951',
+  });
+  assert.ok(tooLongShop.category);
+
   const goodShop = validateShopInput({
     name: 'Drosh Craft House',
     bazaarLocation: 'Main Drosh Bazar',
     tehsil: 'Lower Chitral',
-    category: 'Patti & Pakol',
+    category: 'Mountain Electronics & Solar',
     ownerName: 'Abdul Wali',
     leadTimeDays: 2,
-    description: 'Authentic handwoven woollen goods from Drosh valley.',
+    description: 'Authentic handwoven woollen goods and mountain solar gear from Drosh valley.',
     registrationFeePkr: 1000,
     registrationPaymentMethod: 'jazzcash',
     registrationAccountRef: '03001234567',
@@ -124,7 +140,19 @@ test('validation helpers reject empty/invalid inputs and accept valid ones', () 
     description: 'tiny',
   });
   assert.ok(badProduct.shopId);
+  assert.ok(badProduct.category);
   assert.ok(badProduct.pricePkr);
+
+  const goodCustomProduct = validateProductInput({
+    shopId: 'shop-hindukush-patti',
+    title: 'Handcrafted Leather Chappal',
+    category: 'Footwear & Leather',
+    pricePkr: 4800,
+    weightKg: 0.9,
+    stock: 12,
+    description: 'Stitched Chitrali leather sandals crafted in Shahi Bazar.',
+  });
+  assert.equal(Object.keys(goodCustomProduct).length, 0);
 
   const badCheckout = validateCheckoutInput({
     customerName: 'A',
@@ -137,6 +165,23 @@ test('validation helpers reject empty/invalid inputs and accept valid ones', () 
   });
   assert.ok(badCheckout.paymentMethod);
   assert.ok(badCheckout.shippingAddress);
+});
+
+test('getCatalogCategories merges preset and custom free-written product categories without duplicates', () => {
+  const merged = getCatalogCategories([
+    ...SEED_PRODUCTS,
+    { category: 'Footwear & Leather', active: true },
+    { category: 'footwear & leather', active: true },
+    { category: 'Hidden Category', active: false },
+  ]);
+  assert.equal(merged[0], 'All');
+  assert.ok(merged.includes('Patti & Pakol'));
+  assert.ok(merged.includes('Footwear & Leather'));
+  assert.equal(
+    merged.filter((c) => c.toLowerCase() === 'footwear & leather').length,
+    1
+  );
+  assert.equal(merged.includes('Hidden Category'), false);
 });
 
 test('searchShopsByLocation filters shops by Chitral bazaar, valley, or name', () => {

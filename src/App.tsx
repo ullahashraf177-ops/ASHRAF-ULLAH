@@ -61,7 +61,12 @@ export default function App() {
   const [cartNotice, setCartNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    registerSW({ immediate: true });
+    registerSW({
+      immediate: true,
+      onRegisterError() {
+        // Ignore service worker registration restrictions in embedded preview iframes
+      },
+    });
   }, []);
 
   useEffect(() => {
@@ -92,7 +97,9 @@ export default function App() {
         unsubCatalog = null;
       }
       if (user) {
-        void syncSeedToFirestoreIfOwner();
+        void syncSeedToFirestoreIfOwner().catch(() => {
+          // Local catalog remains active if Firestore sync is unavailable
+        });
         unsubCatalog = subscribeFirestoreCatalog(
           (liveShops) => setShops(liveShops),
           (liveProducts) => setProducts(liveProducts)

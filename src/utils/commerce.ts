@@ -3,6 +3,7 @@ import type {
   DestinationType,
   PaymentGatewayOption,
   PaymentMethodId,
+  Product,
   ShipmentMilestone,
   ShipmentStatus,
   ShippingEstimate,
@@ -35,6 +36,34 @@ export const PRODUCT_CATEGORIES = [
   'Shilajit & Herbs',
   'Rugs & Gems',
 ] as const;
+
+export function getCatalogCategories(products: Array<Pick<Product, 'category' | 'active'>>): string[] {
+  const seen = new Set<string>();
+  const categories: string[] = ['All'];
+  seen.add('all');
+
+  for (const preset of PRODUCT_CATEGORIES) {
+    if (preset === 'All') continue;
+    const key = preset.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      categories.push(preset);
+    }
+  }
+
+  for (const product of products) {
+    if (!product.active) continue;
+    const clean = product.category.trim();
+    if (clean.length < 2) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      categories.push(clean);
+    }
+  }
+
+  return categories;
+}
 
 export const CHITRAL_TEHSILS = [
   'All Valleys',
@@ -364,8 +393,9 @@ export function validateShopInput(input: {
   if (!input.tehsil || input.tehsil.trim().length < 2) {
     errors.tehsil = 'Select a Chitral valley or tehsil.';
   }
-  if (!input.category || input.category.trim().length < 2) {
-    errors.category = 'Select a shop category.';
+  const shopCategoryLen = input.category ? input.category.trim().length : 0;
+  if (shopCategoryLen < 2 || shopCategoryLen > 60) {
+    errors.category = 'Write a primary specialty between 2 and 60 characters.';
   }
   if (!input.ownerName || input.ownerName.trim().length < 2) {
     errors.ownerName = 'Shop owner name is required.';
@@ -460,8 +490,9 @@ export function validateProductInput(input: {
   if (!input.title || input.title.trim().length < 3) {
     errors.title = 'Product title must be at least 3 characters.';
   }
-  if (!input.category) {
-    errors.category = 'Please choose a product category.';
+  const productCategoryLen = input.category ? input.category.trim().length : 0;
+  if (productCategoryLen < 2 || productCategoryLen > 60) {
+    errors.category = 'Write a product specialty or category between 2 and 60 characters.';
   }
   if (!Number.isFinite(input.pricePkr) || input.pricePkr < 100) {
     errors.pricePkr = 'Price must be at least PKR 100.';

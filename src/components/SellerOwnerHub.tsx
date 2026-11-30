@@ -107,7 +107,7 @@ export const SellerOwnerHub: React.FC<SellerOwnerHubProps> = ({
   const [shopName, setShopName] = useState('');
   const [bazaarLocation, setBazaarLocation] = useState('');
   const [tehsil, setTehsil] = useState('Lower Chitral');
-  const [shopCategory, setShopCategory] = useState('Patti & Pakol');
+  const [shopCategory, setShopCategory] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [leadTimeDays, setLeadTimeDays] = useState('2');
   const [shopDesc, setShopDesc] = useState('');
@@ -121,7 +121,7 @@ export const SellerOwnerHub: React.FC<SellerOwnerHubProps> = ({
   // Product form state
   const [prodShopId, setProdShopId] = useState(shops[0]?.id ?? '');
   const [prodTitle, setProdTitle] = useState('');
-  const [prodCategory, setProdCategory] = useState('Patti & Pakol');
+  const [prodCategory, setProdCategory] = useState('');
   const [prodPrice, setProdPrice] = useState('');
   const [prodWeight, setProdWeight] = useState('0.8');
   const [prodStock, setProdStock] = useState('15');
@@ -197,6 +197,7 @@ export const SellerOwnerHub: React.FC<SellerOwnerHubProps> = ({
       );
       setShopName('');
       setBazaarLocation('');
+      setShopCategory('');
       setOwnerName('');
       setShopDesc('');
       setRegAccountRef('');
@@ -268,6 +269,7 @@ export const SellerOwnerHub: React.FC<SellerOwnerHubProps> = ({
       onProductCreated(created);
       setProdSuccess(`Product "${created.title}" published under ${created.shopName}.`);
       setProdTitle('');
+      setProdCategory('');
       setProdPrice('');
       setProdOrigin('');
       setProdDesc('');
@@ -504,18 +506,24 @@ export const SellerOwnerHub: React.FC<SellerOwnerHubProps> = ({
               <label htmlFor="shop-cat" className="block text-xs font-medium text-slate-700 mb-1">
                 Primary Specialty
               </label>
-              <select
+              <input
                 id="shop-cat"
+                type="text"
+                list="chitral-shop-specialties"
+                maxLength={60}
                 value={shopCategory}
                 onChange={(e) => setShopCategory(e.target.value)}
+                placeholder="Write any specialty (e.g. Patti & Pakol, Spices, Clothing, Electronics...)"
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-              >
+              />
+              <datalist id="chitral-shop-specialties">
                 {PRODUCT_CATEGORIES.filter((c) => c !== 'All').map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+                  <option key={c} value={c} />
                 ))}
-              </select>
+              </datalist>
+              {shopErrors.category ? (
+                <p className="text-[11px] text-red-700 mt-1">{shopErrors.category}</p>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -713,20 +721,26 @@ export const SellerOwnerHub: React.FC<SellerOwnerHubProps> = ({
 
             <div>
               <label htmlFor="prod-cat" className="block text-xs font-medium text-slate-700 mb-1">
-                Category
+                Product Category / Specialty
               </label>
-              <select
+              <input
                 id="prod-cat"
+                type="text"
+                list="chitral-product-categories"
+                maxLength={60}
                 value={prodCategory}
                 onChange={(e) => setProdCategory(e.target.value)}
+                placeholder="Write any product category (e.g. Honey, Footwear, Electronics, Books...)"
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-              >
+              />
+              <datalist id="chitral-product-categories">
                 {PRODUCT_CATEGORIES.filter((c) => c !== 'All').map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+                  <option key={c} value={c} />
                 ))}
-              </select>
+              </datalist>
+              {prodErrors.category ? (
+                <p className="text-[11px] text-red-700 mt-1">{prodErrors.category}</p>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-3 gap-3">

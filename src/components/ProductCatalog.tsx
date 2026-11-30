@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Package, Search, X } from 'lucide-react';
 import type { CurrencyCode, Product, Shop } from '../types/bazar';
-import { formatMoney, PRODUCT_CATEGORIES } from '../utils/commerce';
+import { formatMoney, getCatalogCategories } from '../utils/commerce';
 
 interface ProductCatalogProps {
   products: Product[];
@@ -32,10 +32,17 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
     ? shops.find((s) => s.id === selectedShopId) ?? null
     : null;
 
+  const categories = getCatalogCategories(products);
+
   const filteredProducts = products.filter((p) => {
     if (!p.active) return false;
     if (selectedShopId && p.shopId !== selectedShopId) return false;
-    if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
+    if (
+      selectedCategory !== 'All' &&
+      p.category.trim().toLowerCase() !== selectedCategory.trim().toLowerCase()
+    ) {
+      return false;
+    }
     if (searchQuery.trim().length > 0) {
       const q = searchQuery.toLowerCase();
       const hay = `${p.title} ${p.shopName} ${p.category} ${p.bazaarLocation}`.toLowerCase();
@@ -105,8 +112,9 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
       </div>
 
       <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto mb-8 w-fit max-w-full">
-        {PRODUCT_CATEGORIES.map((category) => {
-          const active = selectedCategory === category;
+        {categories.map((category) => {
+          const active =
+            selectedCategory.trim().toLowerCase() === category.trim().toLowerCase();
           return (
             <button
               key={category}
